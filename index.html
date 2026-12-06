@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>인수분해 도미노</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fff8ec; --ink:#3b2f2a; --main:#ff8a5b; --main-d:#e8693a;
+    --ans:#e3f2ff; --q:#fff1b8; --ok:#4caf7a; --bad:#e85d5d; --line:#d9c8b4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:28px}
+  body{font-family:'Jua','Malgun Gothic','맑은 고딕',sans-serif;background:var(--bg);color:var(--ink);
+       min-height:100vh;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  button{font-family:inherit;font-size:1rem;cursor:pointer;border:none;border-radius:18px;padding:.45em 1.1em}
+  .screen{display:none;min-height:100vh;padding:1rem}
+  .screen.on{display:flex;flex-direction:column;align-items:center}
+  h1{font-size:2.2rem;color:var(--main-d);margin:.6rem 0 .2rem;text-shadow:3px 3px 0 #ffe0c8}
+  .sub{font-size:.9rem;opacity:.75;margin-bottom:1rem}
+  .card{background:#fff;border-radius:28px;box-shadow:0 6px 0 var(--line);padding:1rem 1.3rem;width:min(920px,100%);margin-bottom:1rem}
+  .card h2{font-size:1.05rem;margin-bottom:.5rem}
+  input[type=text]{font-family:inherit;font-size:1rem;padding:.35em .6em;border:3px solid var(--line);border-radius:16px;width:100%}
+  .choices{display:flex;flex-wrap:wrap;gap:.5rem}
+  .choice{background:#f3ebe1;color:var(--ink);font-size:.9rem}
+  .choice.sel{background:var(--main);color:#fff;box-shadow:0 4px 0 var(--main-d)}
+  .big{background:var(--main);color:#fff;font-size:1.3rem;padding:.5em 2em;box-shadow:0 6px 0 var(--main-d);margin-top:.5rem}
+  .big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--main-d)}
+  .rule{font-size:.78rem;line-height:1.6}
+  .rule b{color:var(--main-d)}
+
+  /* game */
+  .top{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;align-items:center;width:min(1200px,100%);margin-bottom:.5rem}
+  .badge{background:#fff;border-radius:16px;padding:.2em .7em;box-shadow:0 4px 0 var(--line);font-size:.85rem}
+  .tools button{font-size:.8rem;background:#fff;box-shadow:0 4px 0 var(--line);color:var(--ink)}
+  .msg{min-height:1.6em;font-size:.95rem;margin:.2rem 0 .4rem;text-align:center}
+  .msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
+  .area-title{font-size:.8rem;opacity:.7;width:min(1200px,100%);margin:.3rem 0}
+  #chain{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;width:min(1200px,100%);
+         background:#fff;border-radius:24px;padding:.6rem;box-shadow:0 5px 0 var(--line);min-height:3.6rem}
+  #tray{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;width:min(1200px,100%);padding:.6rem}
+  .domino{display:flex;border:4px solid var(--ink);border-radius:16px;overflow:hidden;background:#fff;
+          font-size:1rem;min-height:2.6rem;box-shadow:0 5px 0 rgba(0,0,0,.18);touch-action:none}
+  .domino .half{padding:.3em .55em;display:flex;align-items:center;justify-content:center;min-width:4.6em;white-space:nowrap}
+  .domino .a{background:var(--ans)}
+  .domino .q{background:var(--q);border-left:4px dashed var(--ink)}
+  .domino .lbl{font-size:.5rem;opacity:.6;display:block;text-align:center}
+  #tray .domino{cursor:grab}
+  #tray .domino.drag{opacity:.35}
+  .ghost{position:fixed;pointer-events:none;z-index:50;transform:rotate(-3deg) scale(1.05)}
+  .arrow{font-size:1rem;opacity:.5}
+  .slot{border:4px dashed var(--main);border-radius:16px;min-width:5.5em;min-height:2.6rem;display:flex;align-items:center;
+        justify-content:center;color:var(--main-d);font-size:.8rem;padding:0 .5em;background:#fff6ef}
+  .slot.hot{background:#ffe2cf}
+  .shake{animation:shake .4s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+  .pop{animation:pop .35s}
+  @keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+  .glow{outline:5px solid #ffd54a;outline-offset:3px;animation:blink .8s infinite}
+  @keyframes blink{50%{outline-color:transparent}}
+  .need{background:#ffde59 !important}
+  sup{font-size:.6em;vertical-align:.65em;line-height:0}
+  .loopdone{outline:5px solid var(--ok);outline-offset:3px}
+
+  /* result */
+  .stars{font-size:2.6rem;letter-spacing:.2em;margin:.3rem 0}
+  table.rec{border-collapse:collapse;margin:.4rem auto;font-size:1rem}
+  table.rec td{border-bottom:2px dashed var(--line);padding:.25em 1em}
+  table.rec td:first-child{opacity:.7}
+  .row{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center}
+  .gray{background:#f3ebe1;color:var(--ink);box-shadow:0 6px 0 var(--line)}
+  @media (max-width:700px){html{font-size:20px}}
+</style>
+</head>
+<body>
+
+<!-- 시작 화면 -->
+<section id="start" class="screen on">
+  <h1>🁫 인수분해 도미노</h1>
+  <div class="sub">짝이 맞는 식끼리 이어서 도미노 고리를 완성해요!</div>
+
+  <div class="card">
+    <h2>① 이름</h2>
+    <input type="text" id="name" placeholder="이름을 입력하세요" maxlength="12">
+  </div>
+
+  <div class="card">
+    <h2>② 모드</h2>
+    <div class="choices" id="modeBox">
+      <button class="choice sel" data-mode="factor">인수분해 모드</button>
+      <button class="choice" data-mode="expand">전개 모드 (곱셈 공식)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 단계</h2>
+    <div class="choices" id="levelBox"></div>
+  </div>
+
+  <div class="card rule">
+    <b>놀이 방법</b><br>
+    1. 이어진 도미노의 끝에 있는 <b>노란 칸의 식</b>을 보고, 그 식과 짝이 되는 식이 <b>파란 칸</b>에 있는 도미노를 찾아요.<br>
+    2. 도미노를 <b>눌러서</b> 붙이거나, <b>끌어다</b> 점선 칸에 놓아요. 짝이 맞을 때만 붙어요.<br>
+    3. 부호만 다른 <b>함정 도미노</b>가 숨어 있어요. 다시 곱해서 확인해 보세요!<br>
+    4. 마지막 노란 칸이 첫 도미노의 파란 칸과 짝이 되면 <b>고리 완성</b>! 걸린 시간과 실수 횟수를 기록해요.
+  </div>
+
+  <button class="big" id="startBtn">시작하기</button>
+</section>
+
+<!-- 게임 화면 -->
+<section id="game" class="screen">
+  <div class="top">
+    <div class="badge" id="lvName"></div>
+    <div class="badge">⏱ <span id="time">0:00</span></div>
+    <div class="badge">❌ 실수 <span id="miss">0</span></div>
+    <div class="badge">🁫 남은 짝 <span id="left">0</span></div>
+    <div class="tools">
+      <button id="hintBtn">💡 힌트</button>
+      <button id="quitBtn">처음으로</button>
+    </div>
+  </div>
+  <div class="msg" id="msg">첫 도미노의 노란 칸 식과 짝이 되는 도미노를 찾아보세요!</div>
+  <div class="area-title">이어진 도미노</div>
+  <div id="chain"></div>
+  <div class="area-title">남은 도미노</div>
+  <div id="tray"></div>
+</section>
+
+<!-- 결과 화면 -->
+<section id="result" class="screen">
+  <h1>🎉 고리 완성!</h1>
+  <div class="stars" id="stars"></div>
+  <div class="card" style="text-align:center">
+    <table class="rec">
+      <tr><td>이름</td><td id="rName"></td></tr>
+      <tr><td>모드</td><td id="rMode"></td></tr>
+      <tr><td>단계</td><td id="rLevel"></td></tr>
+      <tr><td>걸린 시간</td><td id="rTime"></td></tr>
+      <tr><td>실수 횟수</td><td id="rMiss"></td></tr>
+      <tr><td>힌트 사용</td><td id="rHint"></td></tr>
+    </table>
+    <div class="sub" style="margin-top:.6rem">활동지에 기록을 적어 보세요 ✏️</div>
+  </div>
+  <div class="row">
+    <button class="big gray" id="againBtn">다시 하기</button>
+    <button class="big" id="nextBtn">다음 단계 ▶</button>
+    <button class="big gray" id="homeBtn">처음으로</button>
+  </div>
+</section>
+
+<script>
+/* ===== 문항: [전개된 식, 인수분해된 식] ===== */
+const LEVELS = [
+  { name:'1단계 · 공통인수',
+    pairs:[['2x+6','2(x+3)'],['x^2+3x','x(x+3)'],['3x^2-6x','3x(x-2)'],
+           ['ab+2a','a(b+2)'],['4x-8y','4(x-2y)'],['x^2y-xy','xy(x-1)']],
+    traps:[['x^2-3x','x(x-3)'],['3x^2+6x','3x(x+2)']] },
+  { name:'2단계 · x²+bx+c',
+    pairs:[['x^2+5x+6','(x+2)(x+3)'],['x^2-5x+6','(x-2)(x-3)'],['x^2+x-6','(x+3)(x-2)'],
+           ['x^2-x-6','(x-3)(x+2)'],['x^2+7x+12','(x+3)(x+4)'],['x^2-2x-8','(x-4)(x+2)']],
+    traps:[['x^2+7x+6','(x+1)(x+6)'],['x^2+2x-8','(x+4)(x-2)']] },
+  { name:'3단계 · 완전제곱식·합차',
+    pairs:[['x^2+6x+9','(x+3)^2'],['x^2-10x+25','(x-5)^2'],['x^2-16','(x+4)(x-4)'],
+           ['4x^2-9','(2x+3)(2x-3)'],['x^2+8x+16','(x+4)^2'],['9x^2-12x+4','(3x-2)^2']],
+    traps:[['x^2-8x+16','(x-4)^2'],['x^2-9','(x+3)(x-3)']] },
+  { name:'4단계 · ax²+bx+c',
+    pairs:[['2x^2+7x+3','(2x+1)(x+3)'],['2x^2+5x+3','(2x+3)(x+1)'],['3x^2-x-2','(3x+2)(x-1)'],
+           ['2x^2-x-6','(2x+3)(x-2)'],['3x^2+10x+3','(3x+1)(x+3)'],['6x^2+x-2','(2x-1)(3x+2)']],
+    traps:[['2x^2+x-6','(2x-3)(x+2)'],['3x^2+x-2','(3x-2)(x+1)']] }
+];
+
+/* ===== 상태 ===== */
+let mode='factor', level=0, tiles=[], chain=[], miss=0, hints=0, t0=0, timer=null, done=false;
+
+const $ = id => document.getElementById(id);
+const fmt = s => s.replace(/\^(\d)/g,'<sup>$1</sup>').replace(/-/g,'−');
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+/* 단계 버튼 */
+LEVELS.forEach((L,i)=>{
+  const b=document.createElement('button');
+  b.className='choice'+(i===0?' sel':''); b.textContent=L.name; b.dataset.lv=i;
+  $('levelBox').appendChild(b);
+});
+$('levelBox').onclick=e=>{ if(!e.target.dataset.lv) return;
+  level=+e.target.dataset.lv; [...$('levelBox').children].forEach(c=>c.classList.toggle('sel',c===e.target)); };
+$('modeBox').onclick=e=>{ if(!e.target.dataset.mode) return;
+  mode=e.target.dataset.mode; [...$('modeBox').children].forEach(c=>c.classList.toggle('sel',c===e.target)); };
+
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); window.scrollTo(0,0); }
+
+/* ===== 도미노 만들기 =====
+   인수분해 모드: 노란 칸(문제)=전개된 식, 파란 칸(답)=인수분해된 식
+   전개 모드: 반대                                              */
+function build(){
+  const L=LEVELS[level];
+  const P=shuffle(L.pairs.slice()).map(([e,f])=> mode==='factor'?{q:e,a:f}:{q:f,a:e});
+  const n=P.length;
+  tiles=P.map((p,i)=>({id:i, a:P[(i-1+n)%n].a, q:p.q, trap:false}));   // 고리 도미노
+  L.traps.forEach(([e,f],k)=>{
+    const wrongAns = mode==='factor'? f : e;
+    const other = L.traps[(k+1)%L.traps.length];          // 문제 칸이 겹치지 않도록 다른 함정의 식 사용
+    const extraQ = mode==='factor'? other[0] : other[1];
+    tiles.push({id:n+k, a:wrongAns, q:extraQ, trap:true});
+  });
+  chain=[tiles[0]];
+}
+
+function domHTML(t){
+  return `<div class="half a"><span><span class="lbl">답</span>${fmt(t.a)}</span></div>
+          <div class="half q"><span><span class="lbl">문제</span>${fmt(t.q)}</span></div>`;
+}
+function needed(){ // 체인 끝 문제의 정답
+  const last=chain[chain.length-1];
+  return tiles.find(t=>!t.trap && t.a===answerOf(last.q));
+}
+function answerOf(q){
+  const pair=LEVELS[level].pairs.find(p=> (mode==='factor'?p[0]:p[1])===q);
+  return mode==='factor'?pair[1]:pair[0];
+}
+function trueLeft(){ return tiles.filter(t=>!t.trap && !chain.includes(t)).length; }
+
+function render(){
+  const ch=$('chain'); ch.innerHTML='';
+  chain.forEach((t,i)=>{
+    if(i>0){ const ar=document.createElement('span'); ar.className='arrow'; ar.textContent='➜'; ch.appendChild(ar); }
+    const d=document.createElement('div'); d.className='domino'; d.innerHTML=domHTML(t);
+    if(i===chain.length-1 && !done) d.querySelector('.q').classList.add('need');
+    if(i===chain.length-1 && i>0) d.classList.add('pop');
+    if(done) d.classList.add('loopdone');
+    ch.appendChild(d);
+  });
+  if(!done){
+    const ar=document.createElement('span'); ar.className='arrow'; ar.textContent='➜'; ch.appendChild(ar);
+    const s=document.createElement('div'); s.className='slot'; s.id='slot'; s.textContent='여기에 놓기'; ch.appendChild(s);
+  }
+  const tr=$('tray'); tr.innerHTML='';
+  shuffleOrder.forEach(id=>{
+    const t=tiles[id]; if(chain.includes(t)) return;
+    const d=document.createElement('div'); d.className='domino'; d.dataset.id=id; d.innerHTML=domHTML(t);
+    attachDrag(d); tr.appendChild(d);
+  });
+  $('left').textContent=trueLeft();
+}
+let shuffleOrder=[];
+
+function say(text,cls){ const m=$('msg'); m.textContent=text; m.className='msg'+(cls?' '+cls:''); }
+
+function tryPlace(id, el){
+  if(done) return;
+  const t=tiles[id], need=needed();
+  if(need && t===need){
+    chain.push(t);
+    const praise=['딱 맞아요! 👏','좋아요! 다음 짝을 찾아요','정확해요! ✨','멋져요! 🙌'];
+    say(praise[Math.floor(Math.random()*praise.length)],'ok');
+    if(trueLeft()===0) return finish();
+    render();
+  }else{
+    miss++; $('miss').textContent=miss;
+    say(t.trap ? '함정 도미노예요! 부호를 다시 확인해 보세요 🤔' : '짝이 아니에요. 다시 곱해서 확인해 보세요!','bad');
+    if(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  }
+}
+
+/* 마지막: 체인 끝 문제의 답이 첫 도미노 답과 짝 → 고리 완성 */
+function finish(){
+  done=true; clearInterval(timer); render();
+  say('마지막 노란 칸이 첫 도미노와 이어졌어요! 고리 완성! 🎉','ok');
+  setTimeout(showResult,1400);
+}
+
+/* ===== 드래그 & 탭 ===== */
+function attachDrag(el){
+  el.addEventListener('pointerdown',e=>{
+    if(done) return;
+    e.preventDefault();
+    const sx=e.clientX, sy=e.clientY; let moved=false, ghost=null;
+    const rect=el.getBoundingClientRect(); const ox=sx-rect.left, oy=sy-rect.top;
+    const move=ev=>{
+      if(!moved && Math.hypot(ev.clientX-sx,ev.clientY-sy)>10){
+        moved=true; ghost=el.cloneNode(true); ghost.classList.add('ghost'); ghost.style.width=rect.width+'px';
+        document.body.appendChild(ghost); el.classList.add('drag');
+      }
+      if(moved){
+        ghost.style.left=(ev.clientX-ox)+'px'; ghost.style.top=(ev.clientY-oy)+'px';
+        const s=$('slot'); if(s) s.classList.toggle('hot',overSlot(ev));
+      }
+    };
+    const up=ev=>{
+      document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up);
+      if(ghost) ghost.remove(); el.classList.remove('drag');
+      const s=$('slot'); if(s) s.classList.remove('hot');
+      if(!moved || overSlot(ev)) tryPlace(+el.dataset.id, el);
+    };
+    document.addEventListener('pointermove',move); document.addEventListener('pointerup',up);
+  });
+}
+function overSlot(ev){
+  const s=$('slot'); if(!s) return false;
+  const r=s.getBoundingClientRect(), pad=40;
+  return ev.clientX>r.left-pad && ev.clientX<r.right+pad && ev.clientY>r.top-pad && ev.clientY<r.bottom+pad;
+}
+
+/* ===== 진행 ===== */
+function startGame(){
+  build(); miss=0; hints=0; done=false;
+  shuffleOrder=shuffle(tiles.map(t=>t.id).filter(id=>id!==0));
+  $('miss').textContent=0;
+  $('lvName').textContent=(mode==='factor'?'인수분해':'전개')+' · '+LEVELS[level].name;
+  say('첫 도미노의 노란 칸 식과 짝이 되는 도미노를 찾아보세요!');
+  render(); show('game');
+  t0=Date.now(); clearInterval(timer);
+  timer=setInterval(()=>{$('time').textContent=mmss(Date.now()-t0);},500);
+  $('time').textContent='0:00';
+}
+const mmss=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+
+function showResult(){
+  const el=Date.now()-t0;
+  const star = miss===0&&hints===0 ? 3 : (miss<=3&&hints<=1 ? 2 : 1);
+  $('stars').textContent='⭐'.repeat(star)+'☆'.repeat(3-star);
+  $('rName').textContent=$('name').value.trim()||'이름 없음';
+  $('rMode').textContent=mode==='factor'?'인수분해 모드':'전개 모드';
+  $('rLevel').textContent=LEVELS[level].name;
+  $('rTime').textContent=mmss(el);
+  $('rMiss').textContent=miss+'번';
+  $('rHint').textContent=hints+'번';
+  $('nextBtn').style.display = level<LEVELS.length-1 ? '' : 'none';
+  show('result');
+}
+
+$('startBtn').onclick=()=>{
+  if(!$('name').value.trim()){ $('name').focus(); $('name').placeholder='이름을 먼저 입력해 주세요!'; return; }
+  startGame();
+};
+$('hintBtn').onclick=()=>{
+  if(done) return;
+  hints++;
+  const need=needed();
+  const d=[...$('tray').children].find(c=>+c.dataset.id===need.id);
+  if(d){ d.classList.add('glow'); setTimeout(()=>d.classList.remove('glow'),2500); }
+  say('반짝이는 도미노를 확인해 보세요 💡');
+};
+$('quitBtn').onclick=()=>{ clearInterval(timer); show('start'); };
+$('againBtn').onclick=startGame;
+$('nextBtn').onclick=()=>{ level=Math.min(level+1,LEVELS.length-1);
+  [...$('levelBox').children].forEach((c,i)=>c.classList.toggle('sel',i===level)); startGame(); };
+$('homeBtn').onclick=()=>show('start');
+</script>
+</body>
+</html>
